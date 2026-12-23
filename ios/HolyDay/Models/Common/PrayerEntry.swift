@@ -31,6 +31,10 @@ final class PrayerEntry {
   // Référence du verset présenté pour l'émotion (ex. « Ésaïe 41:10 »). Optionnel.
   var verseReference: String?
 
+  // Étape de parcours à l'origine de la prière (ex. « easter.2027.garden »), pour la retrouver depuis
+  // le parcours. Optionnel : migration SwiftData légère pour les entrées existantes.
+  var journeyStepID: String?
+
   // Titre d'affichage distinct de `stepTitle` (qui reste la catégorie structurelle : « Prière libre »
   // ou l'étape ACTS). Pour les prières libres : repli sur la 1re ligne à l'enregistrement, puis titre
   // suggéré par le modèle on-device, puis éventuellement titre saisi par l'utilisateur. `nil` pour les

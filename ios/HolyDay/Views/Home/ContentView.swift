@@ -8,11 +8,13 @@
 import SwiftData
 import SwiftUI
 import TipKit
+import UIKit
 
 struct ContentView: View {
   @Environment(\.modelContext) private var modelContext
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
   @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+  @Environment(\.colorScheme) private var colorScheme
   @Query(
     filter: #Predicate<PrayerIntention> { !$0.isAnswered },
     sort: \PrayerIntention.createdAt,
@@ -32,6 +34,9 @@ struct ContentView: View {
   @State private var showPrayerChoices = false
   @State private var prayerTriggerFrame = CGRect.zero
   @State private var prayerChoicesFrame = CGRect.zero
+
+  @State private var easter = EasterJourneyService.shared
+  @State private var showEasterJourney = false
 
   @State private var showSupportPrompt = false
   @State private var showPaywallFromPrompt = false
@@ -66,7 +71,17 @@ struct ContentView: View {
       ZStack {
         composerLayer
       }
-      .background { AppBackground() }
+      // Le décor de Pâques est une scène peinte, claire ou sombre selon le jour : les composants
+      // posés dessus suivent la scène, pas l'apparence choisie pour le reste de l'app.
+      .environment(\.colorScheme, easterStyle?.scheme ?? colorScheme)
+      .background {
+        if let easterStyle {
+          EasterSceneView(scene: easterStyle.scene)
+        } else {
+          AppBackground()
+        }
+      }
+      .toolbarColorScheme(easterStyle?.scheme, for: .navigationBar, .tabBar)
       // Sélection d'une émotion : retour haptique léger (API SwiftUI moderne, cohérente avec le
       // reste de l'app, plutôt qu'un UISelectionFeedbackGenerator impératif).
       .sensoryFeedback(.selection, trigger: selectedEmotion)
@@ -78,6 +93,7 @@ struct ContentView: View {
             showSavedVerses = true
           } label: {
             Image(systemName: "bookmark")
+              .foregroundStyle(homeTextColor)
           }
           .accessibilityLabel(String(localized: "savedVerses.title"))
         }
@@ -136,6 +152,17 @@ struct ContentView: View {
     }
     .sheet(isPresented: $showEveningReview) {
       EveningReviewView()
+    }
+    // Pas de sollicitation de don au retour du parcours : ce temps-là ne demande rien.
+    .fullScreenCover(isPresented: $showEasterJourney) {
+      EasterJourneyView(initialStep: easter.homeStep)
+    }
+    // Minuit passé app ouverte : le décor change avec le jour. Le retour au premier plan est
+    // couvert par `MainTabView`.
+    .onReceive(
+      NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)
+    ) { _ in
+      easter.refresh()
     }
     // Routes venues d'une notification, d'un widget ou de la commande « Prier ». `initial: true` :
     // au lancement à froid, la route est posée avant que la vue n'existe.
@@ -204,21 +231,26 @@ struct ContentView: View {
       prayerContent: { duoPrayerButton },
       verseContent: { duoVerseContent }
     )
+    .safeAreaInset(edge: .bottom, spacing: 0) { easterRow }
     .animation(.spring(response: 0.45, dampingFraction: 0.85), value: emotionVerse?.id)
   }
 
   // ScrollView + minHeight = hauteur du viewport : le contenu reste centré au repos et reste
   // accessible sur petits écrans ou en grandes tailles Dynamic Type. Le bouton « Prier » est
   // ancré en bas (safeAreaInset) : il ne se déplace pas quand le verset apparaît au-dessus.
+  // Pendant le temps de la Pâque, le bas de l'écran revient au paysage et à la ligne du parcours :
+  // la composition remonte et « Prier » se place sous l'emplacement réservé au verset.
   private var compactComposerLayer: some View {
     GeometryReader { geo in
       ScrollView {
         VStack(spacing: 28) {
-          Spacer(minLength: 0)
+          if !isEasterSeason {
+            Spacer(minLength: 0)
+          }
 
           Text(feelingQuestion)
             .font(.system(.title2, design: .serif).weight(.semibold))
-            .foregroundStyle(AppTheme.textPrimary)
+            .foregroundStyle(homeTextColor)
             .multilineTextAlignment(.center)
             .padding(.horizontal, 32)
 
@@ -226,8 +258,13 @@ struct ContentView: View {
 
           verseSlot
 
+          if isEasterSeason {
+            tippedPrayButton
+          }
+
           Spacer(minLength: 0)
         }
+        .padding(.top, isEasterSeason ? AppTheme.pageContentTopSpacing : 0)
         .frame(minHeight: geo.size.height)
         .frame(maxWidth: compactContentMaxWidth)
         .frame(maxWidth: .infinity)
@@ -236,16 +273,49 @@ struct ContentView: View {
       .scrollIndicators(.hidden)
     }
     .safeAreaInset(edge: .bottom) {
-      prayButton
-        .frame(maxWidth: compactContentMaxWidth)
-        .frame(maxWidth: .infinity)
-        .appPopoverTip(prayTip, isPresented: $prayTipPresented, arrowEdge: .bottom)
-        .onChange(of: prayTipPresented) { wasShown, isShown in
-          if wasShown, !isShown { Task { await TourEvents.prayDone.donate() } }
-        }
-        .padding(.bottom, 28)
+      if isEasterSeason {
+        easterRow
+      } else {
+        tippedPrayButton
+          .padding(.bottom, 28)
+      }
     }
   }
+
+  private var tippedPrayButton: some View {
+    prayButton
+      .frame(maxWidth: compactContentMaxWidth)
+      .frame(maxWidth: .infinity)
+      .appPopoverTip(prayTip, isPresented: $prayTipPresented, arrowEdge: .bottom)
+      .onChange(of: prayTipPresented) { wasShown, isShown in
+        if wasShown, !isShown { Task { await TourEvents.prayDone.donate() } }
+      }
+  }
+
+  // MARK: - Pâques
+
+  private var isEasterSeason: Bool { easter.season != nil }
+  private var easterStyle: EasterHomeStyle? { easter.decor?.homeStyle }
+  private var homeTextColor: Color { easterStyle?.text ?? AppTheme.textPrimary }
+
+  // La pastel d'une émotion n'est pas prévue pour un ciel coloré : sur le décor, la référence du
+  // verset prend la couleur du texte.
+  private var verseAccent: Color {
+    easterStyle?.text ?? selectedEmotion?.color ?? AppTheme.adorationPurple
+  }
+
+  @ViewBuilder private var easterRow: some View {
+    if isEasterSeason {
+      EasterHomeRow(
+        step: easter.homeStep,
+        hasStarted: !easter.completed.isEmpty,
+        style: easterStyle,
+        onOpen: { showEasterJourney = true }
+      )
+    }
+  }
+
+  // MARK: - Pray button
 
   private var duoPrayerButton: some View {
     prayButton
@@ -260,7 +330,15 @@ struct ContentView: View {
   // juste au-dessus du bouton qui les déclenche.
   @ViewBuilder
   private var prayButton: some View {
-    if #available(iOS 26.0, *) {
+    if let easterStyle {
+      // Capsule pleine : sur le décor, le verre laisserait passer le soleil ou la ville derrière
+      // le libellé. Le fond est dans le libellé pour s'effacer avec lui à l'ouverture des choix.
+      prayerTrigger(
+        label: prayButtonLabel(verticalPadding: 14, color: easterStyle.prayText)
+          .background(easterStyle.prayFill, in: .capsule)
+      )
+      .buttonStyle(.plain)
+    } else if #available(iOS 26.0, *) {
       prayerTrigger(label: prayButtonLabel(verticalPadding: 6))
         .buttonStyle(.glass)
     } else {
@@ -372,7 +450,7 @@ struct ContentView: View {
       if let emotionVerse {
         EmotionVerseView(
           verse: emotionVerse,
-          accent: selectedEmotion?.color ?? AppTheme.adorationPurple
+          accent: verseAccent
         )
         .transition(.opacity)
       }
@@ -387,7 +465,7 @@ struct ContentView: View {
       if let emotionVerse {
         EmotionVerseView(
           verse: emotionVerse,
-          accent: selectedEmotion?.color ?? AppTheme.adorationPurple
+          accent: verseAccent
         )
         .transition(.opacity)
       }
@@ -395,10 +473,12 @@ struct ContentView: View {
     .frame(maxWidth: .infinity)
   }
 
-  private func prayButtonLabel(verticalPadding: CGFloat) -> some View {
+  private func prayButtonLabel(
+    verticalPadding: CGFloat, color: Color = AppTheme.textPrimary
+  ) -> some View {
     Label("home.pray.cta", systemImage: "hands.sparkles")
       .font(.headline)
-      .foregroundStyle(AppTheme.textPrimary)
+      .foregroundStyle(color)
       .padding(.horizontal, 26)
       .padding(.vertical, verticalPadding)
   }
@@ -409,10 +489,10 @@ struct ContentView: View {
     HStack(spacing: 0) {
       Text("Holy")
         .font(AppTheme.tabTitleFont)
-        .foregroundStyle(AppTheme.textPrimary)
+        .foregroundStyle(homeTextColor)
       Text("Day")
         .font(.system(AppTheme.tabTitleStyle, design: .serif, weight: .thin))
-        .foregroundStyle(AppTheme.textPrimary)
+        .foregroundStyle(homeTextColor)
     }
   }
 
@@ -421,7 +501,7 @@ struct ContentView: View {
       showIntentions = true
     } label: {
       Image(systemName: "list.bullet")
-        .foregroundStyle(AppTheme.textPrimary)
+        .foregroundStyle(homeTextColor)
         .padding(8)
         .contentShape(Rectangle())
     }

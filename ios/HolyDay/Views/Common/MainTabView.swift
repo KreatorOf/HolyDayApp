@@ -73,6 +73,7 @@ struct MainTabView: View {
     .onChange(of: scenePhase) { _, phase in
       if phase == .active {
         PrayerRecordService.shared.refresh()
+        EasterJourneyService.shared.refresh()
         NotificationService.shared.refreshScheduledReminders()
         // Rafraîchit les widgets (dernier verset, « a prié aujourd'hui ») au retour au premier plan.
         WidgetSyncService.sync()

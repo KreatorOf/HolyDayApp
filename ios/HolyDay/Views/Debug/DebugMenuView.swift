@@ -24,12 +24,14 @@
 
     @State private var prayerRecord = PrayerRecordService.shared
     @State private var tip = TipService.shared
+    @State private var easter = EasterJourneyService.shared
     @State private var showNukeConfirmation = false
     @State private var toast: String?
 
     var body: some View {
       List {
         stateSection
+        easterSection
         resetSection
         seedSection
         nukeSection
@@ -64,6 +66,27 @@
             set: { tip.debugSetSupporter($0) }
           )
         )
+      }
+    }
+
+    // MARK: - Pâques
+
+    private var easterSection: some View {
+      Section("Parcours de Pâques") {
+        Picker("Jour simulé", selection: $easter.simulatedDayOffset) {
+          Text("Date réelle").tag(Int?.none)
+          Text("Dimanche des Rameaux").tag(Int?.some(-7))
+          Text("Jeudi").tag(Int?.some(-3))
+          Text("Vendredi").tag(Int?.some(-2))
+          Text("Samedi").tag(Int?.some(-1))
+          Text("Pâques").tag(Int?.some(0))
+          Text("Dimanche suivant").tag(Int?.some(7))
+        }
+        infoRow("Étapes vécues", "\(easter.completed.count)/8")
+        actionRow("Réinitialiser le parcours", systemName: "arrow.counterclockwise") {
+          easter.reset()
+          flash("Parcours remis à zéro")
+        }
       }
     }
 
@@ -172,6 +195,7 @@
       DebugActions.clearIntentions(in: context)
       DebugActions.clearSavedVerses(in: context)
       DebugActions.resetPrayerRecord()
+      easter.reset()
       tip.debugSetSupporter(false)
       userName = ""
       colorSchemePreference = "system"

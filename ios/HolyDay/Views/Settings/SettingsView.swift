@@ -26,6 +26,7 @@ struct SettingsView: View {
   @AppStorage("holyday.userName") private var userName = ""
   @State private var rateFeedbackToken = false
   @State private var buildEnvironment = BuildEnvironment.shared
+  @State private var easter = EasterJourneyService.shared
   @State private var showWhatsNewReplayConfirmation = false
   @State private var showDemoDataConfirmation = false
   @State private var resetFeedbackToken = false
@@ -465,6 +466,7 @@ struct SettingsView: View {
     try? modelContext.delete(model: SavedVerse.self)
     PrayerRecordService.shared.reset()
     SupportPromptService.shared.reset()
+    easter.reset()
     AvatarService.shared.delete()
     avatarImage = nil
     userName = ""
@@ -569,8 +571,39 @@ struct SettingsView: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
         .sensoryFeedback(.selection, trigger: colorSchemePreference)
+
+        // Visible seulement pendant le temps de la Pâque : le reste de l'année, ce réglage ne
+        // changerait rien à l'écran.
+        if easter.season != nil {
+          cardDivider
+          easterDecorRow
+        }
       }
     }
+  }
+
+  private var easterDecorRow: some View {
+    HStack(spacing: 14) {
+      iconBadge(systemName: "sunrise.fill", color: AppTheme.thanksgivingGold)
+      Toggle(
+        isOn: Binding(
+          get: { easter.isDecorEnabled },
+          set: { easter.isDecorEnabled = $0 }
+        )
+      ) {
+        VStack(alignment: .leading, spacing: 2) {
+          Text("settings.easter.decor")
+            .font(.body)
+            .foregroundStyle(AppTheme.textPrimary)
+          Text("settings.easter.decor.subtitle")
+            .font(.caption)
+            .foregroundStyle(AppTheme.textSecondary)
+        }
+      }
+      .tint(AppTheme.thanksgivingGold)
+    }
+    .padding(16)
+    .sensoryFeedback(.selection, trigger: easter.isDecorEnabled)
   }
 
   // MARK: About

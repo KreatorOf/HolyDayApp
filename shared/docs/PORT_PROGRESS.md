@@ -234,3 +234,12 @@ Légende : ⬜ à faire · 🟨 en cours · ✅ fait · ⚠️ fait avec limitat
   L'icône Android est désormais une adaptive icon native : fond violet de marque, étincelle
   minimaliste et variante monochrome pour les lanceurs Android 13+, au lieu de la reprise
   volumétrique de l'icône iOS.
+- 2026-12-23 : ⏳ **Écart de parité assumé — parcours de Pâques, iOS seul** (choix du produit : iOS
+  d'abord). Du dimanche des Rameaux au dimanche qui suit Pâques (21 mars au 4 avril en 2027, date
+  calculée chaque année), l'accueil iOS prend un décor selon le jour et ouvre un parcours de huit
+  étapes. Le décor suit la date, le parcours suit la personne : toutes les étapes sont ouvertes,
+  aucune n'est signalée comme manquée. Écrit côté iOS sans compilation ni exécution des tests à
+  cette date. À porter le moment venu : `EasterSeason`, `EasterJourneyService`, le champ optionnel
+  `PrayerEntry.journeyStepID` (migration Room), les vues `Views/Easter/`, le réglage « Décor de
+  Pâques » et les clés `easter.*` / `settings.easter.*` listées dans `KEYMAP.md`. Les
+  illustrations SVG (`Assets.xcassets/Easter/`) sont réutilisables en `VectorDrawable`.
