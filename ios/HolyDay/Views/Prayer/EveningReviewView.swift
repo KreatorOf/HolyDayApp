@@ -79,6 +79,7 @@ struct EveningReviewView: View {
       emotion: emotion
     )
     modelContext.insert(entry)
+    modelContext.saveNow()
     PrayerRecordService.shared.recordPrayer()
     NotificationService.shared.refreshScheduledReminders()
     WidgetSyncService.sync()

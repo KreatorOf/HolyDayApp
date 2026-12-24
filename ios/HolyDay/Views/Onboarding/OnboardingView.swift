@@ -487,6 +487,7 @@ private struct FirstIntentionPage: View {
   private func commit() {
     if !trimmed.isEmpty {
       modelContext.insert(PrayerIntention(text: trimmed))
+      modelContext.saveNow()
     }
     focused = false
     onNext()

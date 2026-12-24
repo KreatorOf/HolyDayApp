@@ -306,6 +306,7 @@ struct IntentionsView: View {
     let trimmed = newText.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !trimmed.isEmpty else { return }
     modelContext.insert(PrayerIntention(text: trimmed))
+    modelContext.saveNow()
     newText = ""
     addedHaptic += 1
   }
@@ -320,6 +321,7 @@ struct IntentionsView: View {
       // Annulation : retour direct dans les actives, sans effet.
       intention.isAnswered = false
       intention.answeredAt = nil
+      modelContext.saveNow()
       restoredHaptic += 1
     } else {
       answer(intention)
@@ -345,6 +347,7 @@ struct IntentionsView: View {
         intention.isAnswered = true
         intention.answeredAt = .now
       }
+      modelContext.saveNow()
       departingID = nil
       handsLeavingID = nil
     }
@@ -359,6 +362,7 @@ struct IntentionsView: View {
     let trimmed = editText.trimmingCharacters(in: .whitespacesAndNewlines)
     if let intention = editingIntention, !trimmed.isEmpty {
       intention.text = trimmed
+      modelContext.saveNow()
     }
     editingIntention = nil
   }

@@ -242,6 +242,7 @@ struct IntentionDetailView: View {
   private func answer() {
     intention.isAnswered = true
     intention.answeredAt = .now
+    modelContext.saveNow()
     answeredHaptic += 1
     dismiss()
   }
@@ -250,6 +251,7 @@ struct IntentionDetailView: View {
     let trimmed = updateDraft.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !trimmed.isEmpty else { return }
     intention.updates.append(IntentionUpdate(text: trimmed, intention: intention))
+    modelContext.saveNow()
     updateDraft = ""
     savedHaptic += 1
   }
@@ -257,6 +259,7 @@ struct IntentionDetailView: View {
   private func restore() {
     intention.isAnswered = false
     intention.answeredAt = nil
+    modelContext.saveNow()
     restoredHaptic += 1
     dismiss()
   }
@@ -269,7 +272,10 @@ struct IntentionDetailView: View {
 
   private func commitEdit() {
     let trimmed = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-    if !trimmed.isEmpty { intention.text = trimmed }
+    if !trimmed.isEmpty {
+      intention.text = trimmed
+      modelContext.saveNow()
+    }
     savedHaptic += 1
     withAnimation(.smooth(duration: 0.25)) { isEditing = false }
   }

@@ -1,3 +1,4 @@
+import SwiftData
 import XCTest
 
 @testable import HolyDay
@@ -127,5 +128,22 @@ final class PrayerGuideViewModelTests: XCTestCase {
     sut.toggleStep(sut.prayerSteps[0])
     sut.resetProgress()
     XCTAssertNil(sut.expandedStepId)
+  }
+
+  // MARK: - Enregistrement
+
+  // Relecture par un second contexte : le contexte d'écriture verrait l'entrée même non enregistrée.
+  func test_save_persistsEntryWithoutAutosave() throws {
+    let container = try ModelContainer(
+      for: PrayerEntry.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+    let context = ModelContext(container)
+    context.autosaveEnabled = false
+    let step = sut.prayerSteps[0]
+    sut.prayerTexts[step.id] = "Essai"
+
+    sut.save(step: step, in: context)
+
+    let stored = try ModelContext(container).fetchCount(FetchDescriptor<PrayerEntry>())
+    XCTAssertEqual(stored, 1)
   }
 }

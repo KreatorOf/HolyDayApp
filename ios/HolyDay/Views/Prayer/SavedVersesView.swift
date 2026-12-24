@@ -40,6 +40,7 @@ struct SavedVersesView: View {
 }
 
 private struct SavedVerseRow: View {
+  @Environment(\.modelContext) private var modelContext
   @Bindable var verse: SavedVerse
 
   var body: some View {
@@ -55,5 +56,12 @@ private struct SavedVerseRow: View {
         .font(.subheadline)
     }
     .padding(.vertical, 8)
+    // Une écriture par pause de frappe plutôt qu'une par caractère.
+    .task(id: verse.note) {
+      try? await Task.sleep(for: .seconds(1))
+      guard !Task.isCancelled else { return }
+      modelContext.saveNow()
+    }
+    .onDisappear { modelContext.saveNow() }
   }
 }
