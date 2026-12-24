@@ -5,11 +5,15 @@
 //  Created by Matthias Cadet on 13/05/2026.
 //
 
+import OSLog
 import SwiftData
 import SwiftUI
 import TipKit
 
 struct ContentView: View {
+  private static let logger = Logger(
+    subsystem: Bundle.main.bundleIdentifier ?? "HolyDay", category: "storage")
+
   @Environment(\.modelContext) private var modelContext
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
   @Environment(\.horizontalSizeClass) private var horizontalSizeClass
@@ -474,6 +478,7 @@ struct ContentView: View {
     entry.customTitle = PrayerEntry.fallbackTitle(from: trimmed)
     entry.titleSource = .fallback
     modelContext.insert(entry)
+    persistFreePrayer()
     PrayerRecordService.shared.recordPrayer()
     WidgetSyncService.sync()
     // Retire le rappel d'aujourd'hui et oriente les suivants vers l'émotion déclarée.
@@ -489,8 +494,23 @@ struct ContentView: View {
         {
           entry.customTitle = aiTitle
           entry.titleSource = .ai
+          persistFreePrayer()
         }
       }
+    }
+  }
+
+  // L'autosave de SwiftData peut attendre plus de dix secondes : une app tuée entre-temps perdrait la
+  // prière.
+  private func persistFreePrayer() {
+    do {
+      try modelContext.save()
+    } catch {
+      let nsError = error as NSError
+      // Domaine et code seulement : la description d'une erreur de validation peut citer la prière.
+      Self.logger.error(
+        "Échec de l'enregistrement de la prière libre : \(nsError.domain, privacy: .public) \(nsError.code, privacy: .public)"
+      )
     }
   }
 
