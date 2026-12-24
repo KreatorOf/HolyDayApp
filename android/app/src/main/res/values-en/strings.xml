@@ -81,7 +81,10 @@
     <string name="journal_deck_guided_title">Guided prayers</string>
     <string name="journal_empty_message">No prayer recorded</string>
     <string name="journal_entry_no_text">Prayer without text</string>
-    <string name="journal_month_prayed_days">%1$d days prayed</string>
+    <plurals name="journal_month_prayed_days">
+        <item quantity="one">%1$d day prayed</item>
+        <item quantity="other">%1$d days prayed</item>
+    </plurals>
     <string name="journal_month_prayed_none">No prayer this month</string>
     <string name="journal_search_ai">Search by meaning</string>
     <string name="journal_search_ai_active">Smart results</string>
