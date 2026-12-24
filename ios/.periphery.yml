@@ -1,5 +1,5 @@
 # Periphery — détection de code Swift inutilisé.
-# Local : `periphery scan` (rapport only). CI : ajoute `--strict` pour bloquer (voir ios-ci.yml).
+# `--strict` pour échouer sur un résultat : voir le skill `verify`.
 project: HolyDay.xcodeproj
 schemes:
   - HolyDay Dev

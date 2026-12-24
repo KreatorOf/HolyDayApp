@@ -385,7 +385,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "# SwiftLint - les violations bloquent le build (regle du depot).\n# Sur Xcode Cloud, ci_scripts/ci_pre_xcodebuild.sh a deja joue `swiftlint --strict` sur\n# tout l'arbre : relinter ici ne ferait que doubler le temps de compilation.\nif [ \"$CI_XCODE_CLOUD\" = \"TRUE\" ]; then exit 0; fi\n\ncd \"${SRCROOT}\"\n\n# Xcode ne propage pas le PATH du shell de connexion : Homebrew doit etre ajoute a la main.\nexport PATH=\"/opt/homebrew/bin:/usr/local/bin:$PATH\"\n\nif command -v swiftlint >/dev/null 2>&1; then\n  swiftlint --config \"${SRCROOT}/.swiftlint.yml\"\nelse\n  echo \"warning: SwiftLint not installed\"\nfi\ntouch \"${DERIVED_FILE_DIR}/swiftlint.result\"\n";
+			shellScript = "# SwiftLint - les violations bloquent le build (regle du depot).\ncd \"${SRCROOT}\"\n\n# Xcode ne propage pas le PATH du shell de connexion : Homebrew doit etre ajoute a la main.\nexport PATH=\"/opt/homebrew/bin:/usr/local/bin:$PATH\"\n\nif command -v swiftlint >/dev/null 2>&1; then\n  swiftlint --config \"${SRCROOT}/.swiftlint.yml\"\nelse\n  echo \"warning: SwiftLint not installed\"\nfi\ntouch \"${DERIVED_FILE_DIR}/swiftlint.result\"\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 

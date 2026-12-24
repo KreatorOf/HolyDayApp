@@ -1,33 +1,84 @@
 default_platform(:ios)
 
 APP_ID    = "com.matthiascadet.HolyDay"
+WIDGET_ID = "com.matthiascadet.HolyDay.HolyDayWidget"
 XCODEPROJ = "HolyDay.xcodeproj"
 
-# « Ce qu'il faut tester » envoyé aux testeurs TestFlight.
-# Xcode Cloud lit lui-même ce dossier (`TestFlight/WhatToTest.<locale>.txt`, à côté du
-# .xcodeproj) et joint les notes au build qu'il distribue. Les lanes ci-dessous lisent le
-# même fichier : une seule source de vérité, qu'on passe par Xcode Cloud ou par fastlane.
+# « Ce qu'il faut tester » envoyé aux testeurs TestFlight, un fichier par langue.
 # Distinct des notes App Store (metadata/<langue>/release_notes.txt), qui s'adressent au public.
 TESTFLIGHT_NOTES = "TestFlight/WhatToTest.fr-FR.txt"
+TESTFLIGHT_NOTES_EN = "TestFlight/WhatToTest.en-US.txt"
 
 platform :ios do
 
   # =====================================================================================
-  #  Lanes — aucune ne compile quoi que ce soit.
+  #  Lanes — rien ne part chez Apple sans une commande lancée à la main, après l'accord
+  #  de Matthias. Aucune fusion, aucun push ne déclenche d'envoi.
   #
-  #  Depuis le passage à Xcode Cloud, le seul producteur de binaires est Xcode Cloud :
-  #  un push sur `main` lint, teste, archive et dépose sur TestFlight. fastlane ne sert
-  #  plus qu'à ce qu'Xcode Cloud ne sait pas faire — la fiche App Store et la review.
-  #
-  #    fastlane beta_external        distribue le build TestFlight courant en beta externe
+  #    fastlane beta                 build neuf  -> TestFlight, sans review ni testeurs externes
   #    fastlane beta_internal        rattache le build courant au groupe interne HolyDay first
+  #    fastlane beta_external        distribue le build courant en beta externe
   #    fastlane release              promeut ce même build vers l'App Store
   #    fastlane update_testflight_notes  corrige le « ce qu'il faut tester »
   #    fastlane screenshots          captures d'écran App Store
   #
-  #  Le point important : on soumet exactement le binaire qui est passé par TestFlight,
-  #  jamais un jumeau reconstruit après la recette.
+  #  Seule `beta` compile. Les autres désignent le build déjà en ligne : on soumet exactement
+  #  le binaire qui est passé par TestFlight, jamais un jumeau reconstruit après la recette.
   # =====================================================================================
+
+  desc "Archive main sur ce Mac et envoie le build sur TestFlight (ni review, ni testeurs externes)"
+  lane :beta do
+    # Le binaire envoyé doit correspondre à un commit de main, pas à un travail en cours.
+    ensure_git_branch(branch: "main")
+    ensure_git_status_clean
+
+    key = asc_api_key
+    build = latest_testflight_build_number(api_key: key, app_identifier: APP_ID) + 1
+
+    # Archive en signature automatique, export avec des profils App Store explicites : une clé API
+    # « App Manager » n'a pas accès à la signature dans le cloud, il faut donc le certificat
+    # « Apple Distribution » du trousseau.
+    profiles = [APP_ID, WIDGET_ID].to_h do |bundle_id|
+      get_provisioning_profile(
+        api_key: key,
+        app_identifier: bundle_id,
+        output_path: "DerivedData/profiles"
+      )
+      [bundle_id, lane_context[SharedValues::SIGH_NAME]]
+    end
+
+    build_app(
+      project: XCODEPROJ,
+      scheme: "HolyDay",
+      configuration: "Release",
+      export_method: "app-store",
+      output_directory: "DerivedData/release",
+      clean: true,
+      # Le numéro passe en argument plutôt que par increment_build_number : le projet reste intact,
+      # et l'app et le widget reçoivent forcément le même.
+      xcargs: "-allowProvisioningUpdates CURRENT_PROJECT_VERSION=#{build}",
+      export_options: {
+        signingStyle: "manual",
+        signingCertificate: "Apple Distribution",
+        provisioningProfiles: profiles
+      }
+    )
+
+    upload_to_testflight(
+      api_key: key,
+      app_identifier: APP_ID,
+      # `skip_submission` : le build est en ligne avec ses notes, mais n'est distribué à aucun
+      # groupe et ne part pas en Beta App Review.
+      skip_submission: true,
+      distribute_external: false,
+      localized_build_info: {
+        "fr-FR" => { whats_new: testflight_notes_text },
+        "en-US" => { whats_new: testflight_notes_text(TESTFLIGHT_NOTES_EN) }
+      }
+    )
+
+    UI.success("Build #{build} (version #{current_version}) envoyé sur TestFlight.")
+  end
 
   desc "Distribue le dernier build TestFlight au groupe interne HolyDay first"
   lane :beta_internal do
@@ -59,7 +110,7 @@ platform :ios do
       app_version: current_version,
       build_number: build.to_s,
       # Équivalent de `skip_binary_upload` côté deliver : on agit sur un build déjà en ligne
-      # (celui d'Xcode Cloud) au lieu d'en téléverser un nouveau. Erreur facile à faire :
+      # (celui de la lane `beta`) au lieu d'en téléverser un nouveau. Erreur facile à faire :
       # les deux actions ont des jeux d'options distincts.
       distribute_only: true,
       distribute_external: true,
@@ -137,9 +188,8 @@ platform :ios do
     build = current_testflight_build(key)
 
     # App Store Connect refuse certains caractères dans ce champ (les filets « ━ » notamment).
-    # Xcode Cloud, lui, joint les notes au moment de la distribution : une faute de frappe y
-    # laisserait un build correct avec des notes fausses. Cette lane corrige le texte seul,
-    # sans reconstruire ni renuméroter quoi que ce soit.
+    # `beta` les joint après l'envoi : une faute y laisse un build correct avec des notes fausses.
+    # Cette lane corrige le texte seul, sans reconstruire ni renuméroter quoi que ce soit.
     upload_to_testflight(
       api_key: key,
       app_identifier: APP_ID,
@@ -174,8 +224,7 @@ platform :ios do
     get_version_number(xcodeproj: XCODEPROJ, target: "HolyDay")
   end
 
-  # Le numéro de build n'est plus décidé ici : c'est celui qu'Xcode Cloud a attribué à son
-  # archive. Toutes les lanes désignent donc le dernier build en ligne pour la version courante.
+  # Hormis `beta`, toutes les lanes désignent le dernier build en ligne pour la version courante.
   def current_testflight_build(key)
     version = current_version
     build = latest_testflight_build_number(api_key: key, app_identifier: APP_ID, version: version)
@@ -183,7 +232,7 @@ platform :ios do
     if build.to_i.zero?
       UI.user_error!(
         "Aucun build TestFlight pour la version #{version}. " \
-        "Pousse sur `main` (ou lance le workflow Xcode Cloud à la main) et attends l'archive."
+        "Lance d'abord `bundle exec fastlane beta`, avec l'accord de Matthias."
       )
     end
 
@@ -192,14 +241,14 @@ platform :ios do
 
   # « Ce qu'il faut tester », lu depuis le dossier TestFlight/ pour ne pas vivre en dur dans le
   # Fastfile — c'est la partie qui change à chaque version. Repli sur les notes App Store.
-  def testflight_notes_text
-    path = File.expand_path("../#{TESTFLIGHT_NOTES}", __dir__)
+  def testflight_notes_text(notes = TESTFLIGHT_NOTES)
+    path = File.expand_path("../#{notes}", __dir__)
     return File.read(path).strip if File.exist?(path)
 
     fallback = File.expand_path("../fastlane/metadata/fr-FR/release_notes.txt", __dir__)
     return File.read(fallback).strip if File.exist?(fallback)
 
-    UI.important("Aucune note de test trouvée (#{TESTFLIGHT_NOTES}).")
+    UI.important("Aucune note de test trouvée (#{notes}).")
     nil
   end
 

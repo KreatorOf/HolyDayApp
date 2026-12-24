@@ -3,7 +3,7 @@
 # Garde-fou sur la chaîne de livraison iOS.
 #
 # Le Fastfile et les notes de test ne sont ni compilés ni testés : une faute purement textuelle
-# n'y est découverte qu'en production, après huit minutes de build sur un runner macOS. Ces trois
+# n'y est découverte qu'à l'envoi, après plusieurs minutes de build. Ces trois
 # vérifications reproduisent les deux pannes réellement vécues, et tournent en moins d'une seconde.
 #
 # Lancé par pre-commit (.pre-commit-config.yaml) depuis la racine du dépôt.
@@ -11,8 +11,7 @@
 set -euo pipefail
 
 FASTFILE="ios/fastlane/Fastfile"
-# Les notes vivent à côté du .xcodeproj depuis le passage à Xcode Cloud : c'est le seul
-# endroit où il va les chercher (TestFlight/WhatToTest.<locale>.txt). Une locale par fichier.
+# Une locale par fichier (TestFlight/WhatToTest.<locale>.txt), lu par la lane `beta`.
 NOTES_DIR="ios/TestFlight"
 status=0
 
@@ -57,7 +56,7 @@ fi
 
 # 3. Notes TestFlight en ASCII.
 #    App Store Connect rejette certains caractères dans le champ « what to test » (les filets
-#    « ━ » notamment). Xcode Cloud joint ces notes au moment de la distribution : un caractère
+#    « ━ » notamment). La lane `beta` joint ces notes après l'envoi : un caractère
 #    refusé laisse un build en ligne sans ses notes, une fois l'archive déjà produite.
 for notes in "$NOTES_DIR"/WhatToTest.*.txt; do
   [ -f "$notes" ] || continue
