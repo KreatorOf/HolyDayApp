@@ -83,6 +83,7 @@ struct EmotionVerseView: View {
       modelContext.delete(matchingSavedVerse)
     } else {
       modelContext.insert(SavedVerse(text: verse.text, reference: verse.reference))
+      modelContext.saveNow()
     }
   }
 

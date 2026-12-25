@@ -48,6 +48,7 @@ final class PrayerGuideViewModel {
       duration: duration
     )
     context.insert(entry)
+    context.saveNow()
     markCompleted(step)
     if isAllCompleted {
       PrayerRecordService.shared.recordPrayer()
