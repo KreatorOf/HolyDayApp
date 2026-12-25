@@ -63,7 +63,7 @@ Repartir d'une app neuve, avec le build de l'étape 1 :
 
 - En Debug, le journal contient déjà des prières de démo datées du mois précédent (`SeedService`).
 - Si « Amen » reste grisé après une saisie automatisée, toucher une touche du clavier : le texte injecté ne déclenche pas toujours la saisie.
-- Passer par l'écran d'accueil avant de fermer : c'est ce que fait une personne, et l'app n'écrit la prière sur le disque qu'à ce moment-là ou après quelques secondes.
+- Une prière libre est écrite sur le disque dès « Amen ». Les autres saisies ne le sont qu'au passage à l'écran d'accueil ou après quelques secondes : y passer avant de fermer l'app.
 
 ## 5. Vie privée
 
