@@ -19,7 +19,7 @@ Toute évolution fonctionnelle doit être portée des deux côtés, ou l'écart 
 
 ### iOS (depuis `ios/`)
 
-Trois schemes partagés (`HolyDay Dev`, `HolyDay Staging`, `HolyDay`) ; le scheme de développement et de CI est `HolyDay Dev`.
+Trois schemes partagés (`HolyDay Dev`, `HolyDay Staging`, `HolyDay`) ; le scheme de développement et de test est `HolyDay Dev`.
 
 ```bash
 # Build
@@ -59,25 +59,32 @@ Pas de `app/src/androidTest/` : aucun test instrumenté à ce jour.
 
 ### Livraison iOS (fastlane, depuis `ios/`)
 
-`bundle exec fastlane <lane>` depuis `ios/`. Quatre lanes, un verbe par destination :
+**Rien ne part chez Apple tout seul.** Fusionner dans `main` n'envoie aucun build. Chaque envoi (TestFlight, Beta App Review, App Store) est une commande lancée à la main sur le Mac, **après l'accord explicite de Matthias pour cet envoi précis**.
+
+`bundle exec fastlane <lane>` depuis `ios/` :
 
 | Lane | Recompile ? | Effet |
 |---|---|---|
-| `beta` | oui | Build signé → TestFlight (testeurs internes) |
-| `beta_external` | oui | Build signé → TestFlight externe + Beta App Review |
-| `release` | **non** | Promeut vers l'App Store le dernier build TestFlight de la version courante |
-| `update_testflight_notes` | **non** | Met à jour le « ce qu'il faut tester » du dernier build TestFlight |
+| `beta` | oui | Archive `main` sur le Mac et envoie le build sur TestFlight, sans review ni testeurs externes |
+| `beta_internal` | non | Distribue le build TestFlight courant au groupe interne `HolyDay first` |
+| `beta_external` | non | Distribue le build TestFlight courant aux testeurs externes + Beta App Review |
+| `release` | non | Promeut vers l'App Store le dernier build TestFlight de la version courante |
+| `update_testflight_notes` | non | Met à jour le « ce qu'il faut tester » du dernier build TestFlight |
 | `screenshots` | — | `capture_screenshots` (config `fastlane/Snapfile`) |
 
-**`release` ne construit rien** : il désigne, via `skip_binary_upload`, le build déjà passé par TestFlight, et pousse les métadonnées de `fastlane/metadata/`. C'est ce qui garantit qu'on soumet exactement le binaire testé et non un jumeau recompilé après la recette. Il échoue explicitement si aucun build TestFlight n'existe pour la version courante. `submit_for_review` est à `false` par défaut — `fastlane release submit:true` pour envoyer en review, et la mise en vente reste manuelle (`automatic_release: false`).
+`beta` refuse de partir hors de `main` ou avec des changements non commités. Elle prend le dernier numéro de build TestFlight + 1 et le passe à `xcodebuild` : `CURRENT_PROJECT_VERSION` dans le projet ne bouge pas et ne reflète pas le numéro en ligne.
 
-Les captures ne sont pas versionnées (`fastlane/screenshots/` est vide) : `release` laisse par défaut intactes celles en ligne. Pour les remplacer : `fastlane screenshots` puis `fastlane release screenshots:true`.
+Accès App Store Connect : `ASC_KEY_ID`, `ASC_ISSUER_ID` et `ASC_KEY_FILEPATH`, lus dans l'environnement ou dans `ios/fastlane/.env` (non versionné). Ne jamais mettre la clé dans le dépôt.
 
-Le « ce qu'il faut tester » envoyé aux testeurs vit dans `fastlane/testflight_whats_new.txt` (distinct des notes App Store, `fastlane/metadata/<langue>/release_notes.txt`).
+Les lanes qui ne recompilent pas désignent un build **déjà en ligne** (`distribute_only` côté pilot, `skip_binary_upload` côté deliver : même idée, options différentes). C'est ce qui garantit qu'on soumet exactement le binaire testé et non un jumeau recompilé après la recette. Elles échouent explicitement si aucun build TestFlight n'existe pour la version courante (helper `current_testflight_build`).
 
-App Store Connect refuse certains caractères dans le champ « what to test » (les filets `━` par exemple) : une faute y faisait échouer `beta` **après** l'upload du binaire, laissant un build correct sans notes. `fastlane update_testflight_notes` corrige le texte seul, sans reconstruire ni renuméroter. Convention de nommage dans le Fastfile : les lanes portent un verbe, les helpers portent la valeur qu'ils renvoient — une lane et un helper homonymes se confondent silencieusement à l'appel. Garder ce fichier en ASCII est le plus sûr.
+`release` : `submit_for_review` est à `false` par défaut — `fastlane release submit:true` pour envoyer en review, et la mise en vente reste manuelle (`automatic_release: false`). Les captures ne sont pas versionnées (`fastlane/screenshots/` est vide) : `release` laisse par défaut intactes celles en ligne. Pour les remplacer : `fastlane screenshots` puis `fastlane release screenshots:true`.
 
-`setup_ci` est appelé en `before_all` sous `ENV["CI"]` : sans lui, `match` ne peut pas poser la key partition list et `codesign` gèle sur un runner headless.
+Le « ce qu'il faut tester » vit dans `ios/TestFlight/WhatToTest.<locale>.txt` (`fr-FR` et `en-US`). Distinct des notes App Store (`fastlane/metadata/<langue>/release_notes.txt`), qui s'adressent au public.
+
+App Store Connect refuse certains caractères dans le champ « what to test » (les filets `━` par exemple) : garder ces fichiers en ASCII est le plus sûr. `fastlane update_testflight_notes` corrige le texte seul, sans renuméroter. Convention de nommage dans le Fastfile : les lanes portent un verbe, les helpers portent la valeur qu'ils renvoient — une lane et un helper homonymes se confondent silencieusement à l'appel.
+
+Plus de `match` : les cibles `HolyDay` et `HolyDayWidgetExtension` sont en `CODE_SIGN_STYLE = Automatic` **en Debug comme en Release**, sans `PROVISIONING_PROFILE_SPECIFIER`. `beta` archive ainsi, puis exporte avec le certificat « Apple Distribution » du trousseau et des profils App Store récupérés par la clé API. Ne pas réintroduire `update_code_signing_settings` dans le Fastfile.
 
 ## Localisation (obligatoire)
 
@@ -121,7 +128,7 @@ pas d'option d'exclusion, le dossier est listé fichier par fichier.
 cd ios && swift-format format --recursive --in-place \
   HolyDay/ HolyDayShared/ HolyDayTests/ HolyDayWidget/ HolyDayUITests/HolyDayUITests.swift
 
-# Vérifier sans modifier (identique au job `lint` de la CI)
+# Vérifier sans modifier
 cd ios && swift-format lint --strict --recursive \
   HolyDay/ HolyDayShared/ HolyDayTests/ HolyDayWidget/ HolyDayUITests/HolyDayUITests.swift
 ```
@@ -130,15 +137,15 @@ Les deux outils tournent aussi en pre-commit (`.pre-commit-config.yaml`), depuis
 
 ## Intégration continue
 
-Trois workflows, tous filtrés par `paths:` — un commit qui ne touche qu'une plateforme ne déclenche que sa CI.
+**Pas de CI iOS** : lint, tests et code mort se vérifient sur un Mac avec le skill `verify`, avant chaque pull request. GitHub Actions ne garde que l'Android.
+
+Xcode Cloud ne sert plus (décision du 25 décembre 2026) : son workflow TestFlight est supprimé, son workflow CI est désactivé, car App Store Connect oblige à en garder un. Ne pas le réactiver sans l'accord de Matthias.
 
 | Workflow | Déclencheur | Contenu |
 |---|---|---|
-| `.github/workflows/ios-ci.yml` | push/PR `main`, `feature/*` sur `ios/**`, `shared/**` | SwiftLint + swift-format (`--strict`), Periphery (dead code, `--strict`), build & test |
-| `.github/workflows/android-ci.yml` | idem sur `android/**`, `shared/**` | wrapper validation, Android Lint, tests unitaires, `assembleDebug` + `assembleRelease` |
-| `.github/workflows/beta.yml` | push `main` sur `ios/**`, `shared/**` | `fastlane beta` → TestFlight |
+| `.github/workflows/android-ci.yml` | push/PR `main`, `feature/*` sur `android/**`, `shared/**` | wrapper validation, Android Lint, tests unitaires, `assembleDebug` + `assembleRelease`. N'envoie rien à un store |
 
-Le parseur de workflows GitHub ne gère pas les ancres YAML : les listes `paths:` sont dupliquées volontairement entre `push` et `pull_request`.
+Le parseur de workflows GitHub ne gère pas les ancres YAML : les listes `paths:` d'`android-ci.yml` sont dupliquées volontairement entre `push` et `pull_request`.
 
 ## Documentation & références (obligatoire)
 

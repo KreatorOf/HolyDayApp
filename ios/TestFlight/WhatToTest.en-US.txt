@@ -1,5 +1,11 @@
 Verse journal, evening reflection, and intention updates.
 
+FIXED IN THIS BUILD
+
+- Free prayer: write a prayer, tap "Amen", then close the app right away. It
+  must be in the Journal when you reopen it.
+- Journal: with a single day of prayer, the counter uses the singular.
+
 1. VERSE JOURNAL
 
 - Pick an emotion on the home screen, then save the verse with the bookmark

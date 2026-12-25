@@ -5,7 +5,7 @@ description: Vérifier un changement de HolyDay de bout en bout (lint, tests, si
 
 # Vérifier HolyDay
 
-La partie iOS demande un Mac avec Xcode. Dans une session cloud (Linux), ne rien prétendre avoir testé côté iOS : s'appuyer sur le workflow CI d'Xcode Cloud et l'écrire dans la pull request.
+La partie iOS demande un Mac avec Xcode. Dans une session cloud (Linux), ne rien prétendre avoir testé côté iOS : il n'y a pas de CI iOS, donc l'écrire dans la pull request et demander une vérification sur le Mac.
 
 ## 1. iOS, depuis `ios/`
 
@@ -20,6 +20,7 @@ Créer un simulateur réservé à la vérification, puis lancer les tests dessus
 
 - Toujours viser `$UDID`. `name=iPhone 17` peut désigner un simulateur dont les données ont disparu du disque : la commande échoue alors avec « Failed to clone device » sans lancer un seul test.
 - Si le terminal ne garde pas les variables d'une commande à l'autre, afficher `$UDID` et recopier sa valeur.
+- Chercher ensuite le code mort, sur l'index de cette compilation : `periphery scan --skip-build --index-store-path DerivedData/Index.noindex/DataStore --strict --disable-update-check --relative-results`
 - Lire `** TEST SUCCEEDED **` et le nombre de tests dans la sortie : derrière un `| tail`, le code de retour est celui de `tail`.
 
 ## 2. Android, si `android/` ou `shared/` change

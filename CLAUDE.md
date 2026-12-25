@@ -19,7 +19,7 @@ Toute évolution fonctionnelle doit être portée des deux côtés, ou l'écart 
 
 ### iOS (depuis `ios/`)
 
-Trois schemes partagés (`HolyDay Dev`, `HolyDay Staging`, `HolyDay`) ; le scheme de développement et de CI est `HolyDay Dev`.
+Trois schemes partagés (`HolyDay Dev`, `HolyDay Staging`, `HolyDay`) ; le scheme de développement et de test est `HolyDay Dev`.
 
 ```bash
 # Build
@@ -57,29 +57,34 @@ Cibles : `HolyDay`, `HolyDayWidgetExtension`, `HolyDayTests` (unitaires), `HolyD
 
 Pas de `app/src/androidTest/` : aucun test instrumenté à ce jour.
 
-### Livraison iOS (Xcode Cloud + fastlane, depuis `ios/`)
+### Livraison iOS (fastlane, depuis `ios/`)
 
-**Xcode Cloud est le seul producteur de binaires.** Un push sur `main` lint, teste, archive et dépose sur TestFlight ; aucune lane fastlane ne compile plus quoi que ce soit. fastlane ne couvre que ce qu'Xcode Cloud ne sait pas faire : la fiche App Store, la review, les captures.
+**Rien ne part chez Apple tout seul.** Fusionner dans `main` n'envoie aucun build. Chaque envoi (TestFlight, Beta App Review, App Store) est une commande lancée à la main sur le Mac, **après l'accord explicite de Matthias pour cet envoi précis**.
 
-`bundle exec fastlane <lane>` depuis `ios/`. Quatre lanes, aucune ne recompile :
+`bundle exec fastlane <lane>` depuis `ios/` :
 
-| Lane | Effet |
-|---|---|
-| `beta_internal` | Distribue le build TestFlight courant au groupe interne `HolyDay first` |
-| `beta_external` | Distribue le build TestFlight courant aux testeurs externes + Beta App Review |
-| `release` | Promeut vers l'App Store le dernier build TestFlight de la version courante |
-| `update_testflight_notes` | Met à jour le « ce qu'il faut tester » du dernier build TestFlight |
-| `screenshots` | `capture_screenshots` (config `fastlane/Snapfile`) |
+| Lane | Recompile ? | Effet |
+|---|---|---|
+| `beta` | oui | Archive `main` sur le Mac et envoie le build sur TestFlight, sans review ni testeurs externes |
+| `beta_internal` | non | Distribue le build TestFlight courant au groupe interne `HolyDay first` |
+| `beta_external` | non | Distribue le build TestFlight courant aux testeurs externes + Beta App Review |
+| `release` | non | Promeut vers l'App Store le dernier build TestFlight de la version courante |
+| `update_testflight_notes` | non | Met à jour le « ce qu'il faut tester » du dernier build TestFlight |
+| `screenshots` | — | `capture_screenshots` (config `fastlane/Snapfile`) |
 
-Le principe commun : `distribute_only` (pilot) et `skip_binary_upload` (deliver) désignent un build **déjà en ligne** au lieu d'en téléverser un nouveau. C'est ce qui garantit qu'on soumet exactement le binaire testé et non un jumeau recompilé après la recette. Erreur facile à faire : ces deux actions ont des jeux d'options distincts pour la même idée. Toutes échouent explicitement si aucun build TestFlight n'existe pour la version courante (helper `current_testflight_build`).
+`beta` refuse de partir hors de `main` ou avec des changements non commités. Elle prend le dernier numéro de build TestFlight + 1 et le passe à `xcodebuild` : `CURRENT_PROJECT_VERSION` dans le projet ne bouge pas et ne reflète pas le numéro en ligne.
+
+Accès App Store Connect : `ASC_KEY_ID`, `ASC_ISSUER_ID` et `ASC_KEY_FILEPATH`, lus dans l'environnement ou dans `ios/fastlane/.env` (non versionné). Ne jamais mettre la clé dans le dépôt.
+
+Les lanes qui ne recompilent pas désignent un build **déjà en ligne** (`distribute_only` côté pilot, `skip_binary_upload` côté deliver : même idée, options différentes). C'est ce qui garantit qu'on soumet exactement le binaire testé et non un jumeau recompilé après la recette. Elles échouent explicitement si aucun build TestFlight n'existe pour la version courante (helper `current_testflight_build`).
 
 `release` : `submit_for_review` est à `false` par défaut — `fastlane release submit:true` pour envoyer en review, et la mise en vente reste manuelle (`automatic_release: false`). Les captures ne sont pas versionnées (`fastlane/screenshots/` est vide) : `release` laisse par défaut intactes celles en ligne. Pour les remplacer : `fastlane screenshots` puis `fastlane release screenshots:true`.
 
-Le « ce qu'il faut tester » vit dans `ios/TestFlight/WhatToTest.<locale>.txt` (`fr-FR` et `en-US`), à côté du `.xcodeproj` : c'est l'emplacement qu'Xcode Cloud lit tout seul pour joindre les notes au build qu'il distribue. Les lanes lisent le même fichier `fr-FR` — une seule source de vérité. Distinct des notes App Store (`fastlane/metadata/<langue>/release_notes.txt`), qui s'adressent au public.
+Le « ce qu'il faut tester » vit dans `ios/TestFlight/WhatToTest.<locale>.txt` (`fr-FR` et `en-US`). Distinct des notes App Store (`fastlane/metadata/<langue>/release_notes.txt`), qui s'adressent au public.
 
 App Store Connect refuse certains caractères dans le champ « what to test » (les filets `━` par exemple) : garder ces fichiers en ASCII est le plus sûr. `fastlane update_testflight_notes` corrige le texte seul, sans renuméroter. Convention de nommage dans le Fastfile : les lanes portent un verbe, les helpers portent la valeur qu'ils renvoient — une lane et un helper homonymes se confondent silencieusement à l'appel.
 
-Plus de `match` : la signature est entièrement automatique (cloud managed signing). Les cibles `HolyDay` et `HolyDayWidgetExtension` sont en `CODE_SIGN_STYLE = Automatic` **en Debug comme en Release**, sans `PROVISIONING_PROFILE_SPECIFIER` — un profil `match AppStore …` codé en dur fait échouer l'archive Xcode Cloud, qui ne dispose d'aucun profil importé. Ne pas réintroduire `update_code_signing_settings` dans le Fastfile.
+Plus de `match` : les cibles `HolyDay` et `HolyDayWidgetExtension` sont en `CODE_SIGN_STYLE = Automatic` **en Debug comme en Release**, sans `PROVISIONING_PROFILE_SPECIFIER`. `beta` archive ainsi, puis exporte avec le certificat « Apple Distribution » du trousseau et des profils App Store récupérés par la clé API. Ne pas réintroduire `update_code_signing_settings` dans le Fastfile.
 
 ## Localisation (obligatoire)
 
@@ -123,7 +128,7 @@ pas d'option d'exclusion, le dossier est listé fichier par fichier.
 cd ios && swift-format format --recursive --in-place \
   HolyDay/ HolyDayShared/ HolyDayTests/ HolyDayWidget/ HolyDayUITests/HolyDayUITests.swift
 
-# Vérifier sans modifier (identique à ci_scripts/ci_pre_xcodebuild.sh)
+# Vérifier sans modifier
 cd ios && swift-format lint --strict --recursive \
   HolyDay/ HolyDayShared/ HolyDayTests/ HolyDayWidget/ HolyDayUITests/HolyDayUITests.swift
 ```
@@ -132,39 +137,15 @@ Les deux outils tournent aussi en pre-commit (`.pre-commit-config.yaml`), depuis
 
 ## Intégration continue
 
-La CI iOS est **Xcode Cloud** (workflows définis dans App Store Connect, pas dans le dépôt). GitHub Actions ne garde que l'Android.
+**Pas de CI iOS** : lint, tests et code mort se vérifient sur un Mac avec le skill `verify`, avant chaque pull request. GitHub Actions ne garde que l'Android.
 
-| Chaîne | Déclencheur | Contenu |
+Xcode Cloud ne sert plus (décision du 25 décembre 2026) : son workflow TestFlight est supprimé, son workflow CI est désactivé, car App Store Connect oblige à en garder un. Ne pas le réactiver sans l'accord de Matthias.
+
+| Workflow | Déclencheur | Contenu |
 |---|---|---|
-| Xcode Cloud, workflow **CI** | PR (toutes branches) + push sur `feature/*`, filtre `ios/`, `shared/` | `ci_pre_xcodebuild` (SwiftLint + swift-format `--strict`), Test `HolyDay Dev`, `ci_post_xcodebuild` (Periphery `--strict`). N'archive rien |
-| Xcode Cloud, workflow **TestFlight** | push `main`, filtre `ios/`, `shared/` | Archive `HolyDay`, *Deployment Preparation* = TestFlight and App Store → dépôt TestFlight |
-| `.github/workflows/android-ci.yml` | push/PR `main`, `feature/*` sur `android/**`, `shared/**` | wrapper validation, Android Lint, tests unitaires, `assembleDebug` + `assembleRelease` |
-
-Deux workflows et pas un seul : la distribution TestFlight est une propriété de l'action Archive, pas de la branche. Un workflow unique couvrant `main` et `feature/*` enverrait un build aux testeurs à chaque push de branche de feature.
-
-Le filtre Files & Folders (`START_IF_ANY_FILE_MATCHES` sur les dossiers `ios` et `shared`) joue le rôle du `paths:` de GitHub Actions : un commit Android-only ne consomme pas de minutes Xcode Cloud.
-
-L'action Test épingle un couple simulateur/runtime précis (`iPhone 17 Pro` / `iOS 27.0`) : l'API exige un `testDestinations` explicite, il n'y a pas de « dernier runtime disponible ». Quand Apple retire ce runtime des images, le workflow échoue au démarrage — c'est là qu'il faut aller le changer, pas dans le dépôt.
+| `.github/workflows/android-ci.yml` | push/PR `main`, `feature/*` sur `android/**`, `shared/**` | wrapper validation, Android Lint, tests unitaires, `assembleDebug` + `assembleRelease`. N'envoie rien à un store |
 
 Le parseur de workflows GitHub ne gère pas les ancres YAML : les listes `paths:` d'`android-ci.yml` sont dupliquées volontairement entre `push` et `pull_request`.
-
-### Xcode Cloud — ce qui vit dans le dépôt
-
-Xcode Cloud ne cherche ses scripts **que** dans un dossier `ci_scripts/` situé au même niveau que le `.xcodeproj` : ici `ios/ci_scripts/`, pas la racine du monorepo. Le cwd des scripts est ce dossier — d'où `${CI_PRIMARY_REPOSITORY_PATH}/ios` partout plutôt que des chemins relatifs.
-
-| Script | Rôle |
-|---|---|
-| `ci_post_clone.sh` | Installe SwiftLint (absent de l'image ; swift-format est fourni par Xcode via `xcrun`), approfondit le clone superficiel |
-| `ci_pre_xcodebuild.sh` | Porte de qualité : SwiftLint + swift-format `--strict`. Ne s'exécute que sur `build` et `build-for-testing` |
-| `ci_post_xcodebuild.sh` | Periphery `--strict` sur l'index-store de `build-for-testing` — pas de seconde compilation. Avertit sans bloquer si l'index-store a bougé |
-
-Les trois scripts filtrent `CI_XCODEBUILD_ACTION` **avant** de toucher au moindre chemin. Xcode Cloud rejoue les scripts sur une seconde machine pour `test-without-building`, et `CI_PRIMARY_REPOSITORY_PATH` y est vide : un `cd "${CI_PRIMARY_REPOSITORY_PATH}/ios"` placé en tête devient `cd /ios` et fait échouer l'action alors que le lint est déjà passé sur la machine de build.
-
-La build phase SwiftLint du projet sort immédiatement sous `CI_XCODE_CLOUD` : sinon chaque cible relinterait l'arbre déjà validé par `ci_pre_xcodebuild.sh`.
-
-Xcode Cloud résout le projet par le `containerFilePath` du workflow, enregistré à sa création : il est resté sur `HolyDay.xcodeproj` après le passage en monorepo (`6d2530f`) et a fait échouer treize runs d'affilée sur `Project HolyDay.xcodeproj does not exist at the root of the repository`. Tout déplacement du `.xcodeproj` doit être reporté dans les deux workflows.
-
-Le **numéro de build de départ** ne vit pas non plus dans le dépôt : App Store Connect → Xcode Cloud → Settings → Build Number. La numérotation Xcode Cloud est indépendante de `CURRENT_PROJECT_VERSION` et doit rester supérieure au dernier build déjà en ligne.
 
 ## Documentation & références (obligatoire)
 

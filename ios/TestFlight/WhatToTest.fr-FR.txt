@@ -1,5 +1,12 @@
 Carnet de versets, relecture du soir et cheminement des intentions.
 
+CORRIGE DANS CE BUILD
+
+- Priere libre : ecris une priere, touche " Amen ", puis ferme l'app tout de
+  suite. Elle doit etre dans le Journal a la reouverture.
+- Journal : avec une seule journee de priere, le compteur affiche
+  " 1 jour prie ", au singulier.
+
 1. LE CARNET DE VERSETS
 
 - Choisis une emotion depuis l'accueil, puis enregistre le verset avec le
