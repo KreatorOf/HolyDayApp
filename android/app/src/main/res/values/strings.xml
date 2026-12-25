@@ -81,7 +81,10 @@
     <string name="journal_deck_guided_title">Prières guidées</string>
     <string name="journal_empty_message">Aucune prière enregistrée</string>
     <string name="journal_entry_no_text">Prière sans texte</string>
-    <string name="journal_month_prayed_days">%1$d jours priés</string>
+    <plurals name="journal_month_prayed_days">
+        <item quantity="one">%1$d jour prié</item>
+        <item quantity="other">%1$d jours priés</item>
+    </plurals>
     <string name="journal_month_prayed_none">Aucune prière ce mois</string>
     <string name="journal_search_ai">Chercher par le sens</string>
     <string name="journal_search_ai_active">Résultats intelligents</string>
