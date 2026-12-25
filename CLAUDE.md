@@ -139,6 +139,8 @@ Les deux outils tournent aussi en pre-commit (`.pre-commit-config.yaml`), depuis
 
 **Pas de CI iOS** : lint, tests et code mort se vérifient sur un Mac avec le skill `verify`, avant chaque pull request. GitHub Actions ne garde que l'Android.
 
+Xcode Cloud ne sert plus (décision du 25 décembre 2026) : son workflow TestFlight est supprimé, son workflow CI est désactivé, car App Store Connect oblige à en garder un. Ne pas le réactiver sans l'accord de Matthias.
+
 | Workflow | Déclencheur | Contenu |
 |---|---|---|
 | `.github/workflows/android-ci.yml` | push/PR `main`, `feature/*` sur `android/**`, `shared/**` | wrapper validation, Android Lint, tests unitaires, `assembleDebug` + `assembleRelease`. N'envoie rien à un store |
