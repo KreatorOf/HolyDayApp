@@ -263,7 +263,7 @@ struct PrayerHistoryView: View {
   }
 
   private func monthInsightStrip(dayCount: Int) -> some View {
-    let text = monthInsightText(dayCount: dayCount)
+    let text = Self.monthInsightText(dayCount: dayCount)
     return HStack(spacing: 6) {
       Image(systemName: "hands.sparkles")
         .font(.system(size: 11, weight: .medium))
@@ -675,9 +675,13 @@ struct PrayerHistoryView: View {
     Calendar.current.isDate(displayedMonth, equalTo: Date(), toGranularity: .month)
   }
 
-  private func monthInsightText(dayCount: Int) -> String {
-    if dayCount == 0 { return String(localized: "journal.month.prayed.none") }
-    return String(format: String(localized: "journal.month.prayed.days"), dayCount)
+  static func monthInsightText(
+    dayCount: Int, bundle: Bundle = .main, locale: Locale = .current
+  ) -> String {
+    if dayCount == 0 { return String(localized: "journal.month.prayed.none", bundle: bundle) }
+    return String(
+      format: String(localized: "journal.month.prayed.days", bundle: bundle),
+      locale: locale, dayCount)
   }
 
   private func goToCurrentMonth() {

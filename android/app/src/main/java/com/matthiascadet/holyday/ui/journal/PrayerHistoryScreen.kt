@@ -52,6 +52,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
@@ -258,7 +259,7 @@ private fun CalendarCard(
 
         val monthCount = prayedCounts.size
         Text(
-            text = if (monthCount == 0) stringResource(R.string.journal_month_prayed_none) else stringResource(R.string.journal_month_prayed_days, monthCount),
+            text = if (monthCount == 0) stringResource(R.string.journal_month_prayed_none) else pluralStringResource(R.plurals.journal_month_prayed_days, monthCount, monthCount),
             style = MaterialTheme.typography.labelSmall,
             color = AppTheme.colors.textTertiary,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
